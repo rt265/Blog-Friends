@@ -23,7 +23,7 @@ jobs:
         with:
           sort: 'posts-desc'
           # 具有这些标签的 issue 不生成到 JSON 中（统一在此维护，避免各 workflow 不一致）
-          exclude_issue_with_labels: '审核中, 审核失败, 风险网站, 失联'
+          exclude_issue_with_labels: '审核中, 审核失败, 失联'
           hide_labels: '白名单' # 这些标签不显示在前端页面
 
       - name: Validate data.json

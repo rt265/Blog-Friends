@@ -10,7 +10,7 @@ body:
       options:
         - required: true
           label: 合法、非营利性、无商业广告、无木马植入。
-        - required: false
+        - required: true
           label: 有原创内容的 HTTPS 站点，发布过至少 5 篇文章，内容题材不限。
   - type: textarea
     id: json-data

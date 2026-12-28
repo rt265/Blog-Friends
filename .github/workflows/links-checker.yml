@@ -39,7 +39,7 @@ jobs:
         with:
           checker: 'reachability'
           unreachable_label: '失联'
-          exclude_issue_with_labels: '审核中, 白名单, 本站博主, 审核失败, 风险网站' # 具有哪些标签的issue不进行检查
+          exclude_issue_with_labels: '审核中, 白名单, 本站博主, 审核失败' # 具有哪些标签的issue不进行检查
       # 由 GITHUB_TOKEN 添加的标签不会触发 label-commenter workflow，
       # 因此自动打上「失联」的 issue 需要在这里完成评论 + 关闭（人工打标仍由 label-commenter 处理）
       - name: Comment and close unreachable issues
