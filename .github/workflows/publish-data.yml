@@ -1,0 +1,77 @@
+name: Publish Friend Data
+
+# 可复用 workflow：由 feed-parser.yml 和 links-checker.yml 通过 `uses` 调用。
+# 所有与 data.json 生成 / 排除标签 / 发布相关的配置只在这里维护。
+
+on:
+  workflow_call:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 推送 output 分支
+      issues: read # issues2json 读取 issue
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate data.json
+        uses: xaoxuu/issues2json@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          sort: 'posts-desc'
+          # 具有这些标签的 issue 不生成到 JSON 中（统一在此维护，避免各 workflow 不一致）
+          exclude_issue_with_labels: '审核中, 审核失败, 风险网站, 失联'
+          hide_labels: '白名单' # 这些标签不显示在前端页面
+
+      - name: Validate data.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="v2/data.json"
+          if [ ! -s "$file" ]; then
+            echo "::error::$file is missing or empty"
+            exit 1
+          fi
+          if ! jq -e '
+            .version == "v2"
+            and (.content | type == "array")
+            and (.content | length > 0)
+            and ([.content[] | select((.url // "") == "" or (.title // "") == "")] | length == 0)
+          ' "$file" > /dev/null; then
+            echo "::error::$file failed schema validation"
+            head -c 2000 "$file"
+            exit 1
+          fi
+          echo "data.json OK: $(jq '.content | length' "$file") entries"
+
+      - name: Setup Git Config
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+      - name: Publish to output branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 先把校验过的结果保存到临时目录，避免后续清理工作区时被删除
+          tmp="$(mktemp -d)"
+          mkdir -p "$tmp/v2"
+          cp v2/data.json "$tmp/v2/data.json"
+
+          # 显式获取远端 output 的当前提交，供 --force-with-lease 校验
+          git fetch origin +refs/heads/output:refs/remotes/origin/output || true
+          expected="$(git rev-parse --verify -q refs/remotes/origin/output || echo "")"
+
+          # output 分支只保留一个仅含 v2/data.json 的单提交，避免历史膨胀
+          git checkout --orphan publish-output
+          git rm -rf . > /dev/null 2>&1 || true
+          git clean -fdx > /dev/null 2>&1 || true
+
+          mkdir -p v2
+          cp "$tmp/v2/data.json" v2/data.json
+          git add v2/data.json
+          git commit -m "Update data from issues"
+          git push origin HEAD:refs/heads/output --force-with-lease=refs/heads/output:"$expected"

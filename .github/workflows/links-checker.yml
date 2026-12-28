@@ -7,20 +7,21 @@ on:
     types: [opened, closed, reopened, labeled, unlabeled]
   # 手动触发
   workflow_dispatch:
-  # 每天凌晨3点运行一次
+  # 每天 UTC 19:00（北京时间次日 03:00）运行一次
   schedule:
     - cron: '0 19 * * *'
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+# 与 feed-parser 共享同一并发组，避免同时推送 output 分支
+concurrency:
+  group: publish-friend-data
+  cancel-in-progress: false
+
 jobs:
-  # This workflow contains a single job called "build"
   reachability-checker:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       issues: write
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,31 +33,33 @@ jobs:
         with:
           checker: 'reachability'
           unreachable_label: '失联'
-          exclude_issue_with_labels: '审核中, 白名单, 本站博主, 审核失败' # 具有哪些标签的issue不进行检查
-      # 检查完毕后重新生成一下JSON
-      - name: Generate data.json
-        uses: xaoxuu/issues2json@main
+          exclude_issue_with_labels: '审核中, 白名单, 本站博主, 审核失败, 风险网站' # 具有哪些标签的issue不进行检查
+      # 由 GITHUB_TOKEN 添加的标签不会触发 label-commenter workflow，
+      # 因此自动打上「失联」的 issue 需要在这里完成评论 + 关闭（人工打标仍由 label-commenter 处理）
+      - name: Comment and close unreachable issues
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          sort: 'posts-desc'
-          exclude_issue_with_labels: '审核中, 审核失败' # 具有哪些标签的issue不生成到JSON中
-          hide_labels: '白名单' # 这些标签不显示在前端页面
-      - name: Setup Git Config
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-      - name: Commit and Push to output branch
-        run: |
-          git fetch origin
-          git branch -D output || true
-          git checkout -b output origin/output || git checkout --orphan output
-          git rm -rf . || true
-          git add --all
-          # 提交
-          if git commit -m "Update data from issues"; then
-            # 使用 --force-with-lease 更安全
-            git push origin output --force-with-lease
-          else
-            echo "No changes to commit"
-          fi
+          set -euo pipefail
+          label='失联'
+          marker='您的网站长期无法访问'
+          body='**⚠️ 抱歉，您的网站长期无法访问，现已暂时下架。**\n\n如果您确认可以打开，请在下方评论告知，我们会在人工审核通过后恢复上架。'
+          gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --limit 100 --json number --jq '.[].number' |
+            while read -r number; do
+              [ -n "$number" ] || continue
+              comments="$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body')" || comments=''
+              if ! grep -qF "$marker" <<< "$comments"; then
+                gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+              fi
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY"
+              echo "Closed #$number (label: $label)"
+            done
+
+  # 检查完毕后重新生成并发布 data.json
+  publish:
+    needs: reachability-checker
+    permissions:
+      contents: write
+      issues: read
+    uses: ./.github/workflows/publish-data.yml
