@@ -3,8 +3,9 @@ name: Reachability Checker
 # Controls when the workflow will run
 on:
   issues:
-    # 新增（打开）/关闭/重新打开/设置标签/移除标签
-    types: [opened, closed, reopened, labeled, unlabeled]
+    # 只监听状态/标签变化；具体哪些事件跑全量检查、哪些只重新发布 JSON，
+    # 由下方 jobs 的 if 条件过滤（opened 不再触发）
+    types: [labeled, unlabeled, closed, reopened]
   # 手动触发
   workflow_dispatch:
   # 每天 UTC 19:00（北京时间次日 03:00）运行一次
@@ -18,6 +19,11 @@ concurrency:
 
 jobs:
   reachability-checker:
+    # 全量链接检查只在定时/手动、Issue 重新打开、或打上「审核通过」时运行
+    if: >
+      github.event_name != 'issues'
+      || github.event.action == 'reopened'
+      || (github.event.action == 'labeled' && github.event.label.name == '审核通过')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -56,9 +62,11 @@ jobs:
               echo "Closed #$number (label: $label)"
             done
 
-  # 检查完毕后重新生成并发布 data.json
+  # 检查完毕后重新生成并发布 data.json；
+  # 即使链接检查被跳过（如关闭 Issue、移除标签），也需要在相关事件后重新发布
   publish:
     needs: reachability-checker
+    if: ${{ !cancelled() }}
     permissions:
       contents: write
       issues: read
