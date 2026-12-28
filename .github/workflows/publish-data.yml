@@ -17,14 +17,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate data.json
-        uses: rt265/issues2json@2d90ef02891587ad87f3fa77c276f16179802039
+        uses: rt265/issues2json@f4b2e514fb028e668f06d185f207b8a4c7ee21ed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           sort: 'posts-desc'
+          # 只发布带有审批/可信标签的 issue，避免未审批（包括通过空白 issue 绕过模板）的内容进入 data.json
+          include_issue_with_labels: '审核通过, 白名单, 本站博主'
           # 具有这些标签的 issue 不生成到 JSON 中（统一在此维护，避免各 workflow 不一致）
           exclude_issue_with_labels: '审核中, 审核失败, 失联'
-          hide_labels: '白名单' # 这些标签不显示在前端页面
+          hide_labels: '白名单, 失联待确认' # 这些标签不显示在前端页面
 
       - name: Validate data.json
         shell: bash

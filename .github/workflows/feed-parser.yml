@@ -21,11 +21,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run Feed Post Parser
-        uses: rt265/feed-posts-parser@c04eafae1364c4f8b7c58669370dce978fa87d35
+        uses: rt265/feed-posts-parser@8ea3215f823c7af0faaf7366e779dad20323c877
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           posts_count: 3 # 取 3 篇文章
+          # 仅处理已审核通过/受信任的友链，避免抓取未审批 issue 中提交的任意 URL
+          include_issue_with_labels: '审核通过, 白名单, 本站博主'
+          exclude_issue_with_labels: '审核中, 审核失败, 失联'
 
   # 重新生成并发布 data.json（标签规则、校验、推送逻辑统一在 publish-data.yml 中）
   publish:

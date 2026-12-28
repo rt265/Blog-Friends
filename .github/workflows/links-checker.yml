@@ -31,14 +31,21 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 首次检查失败会打上「失联待确认」，确保该标签在仓库中存在
+      - name: Ensure pending label exists
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh label create '失联待确认' --repo "$GITHUB_REPOSITORY" --color FBCA04 --description '首次检查失败，待下次检查确认' || true
       # 检查链接状态
       - name: Check Reachability
-        uses: rt265/links-checker@60c0610ceac934b065c896aa82937d62e8dc5093
+        uses: rt265/links-checker@fa24aef2c92b8324608b8f3e2ea4a82d92019147
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           checker: 'reachability'
           unreachable_label: '失联'
+          unreachable_pending_label: '失联待确认'
           exclude_issue_with_labels: '审核中, 白名单, 本站博主, 审核失败' # 具有哪些标签的issue不进行检查
       # 由 GITHUB_TOKEN 添加的标签不会触发 label-commenter workflow，
       # 因此自动打上「失联」的 issue 需要在这里完成评论 + 关闭（人工打标仍由 label-commenter 处理）
