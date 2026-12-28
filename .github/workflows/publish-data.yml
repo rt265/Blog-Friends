@@ -14,10 +14,10 @@ jobs:
       issues: read # issues2json 读取 issue
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate data.json
-        uses: xaoxuu/issues2json@main
+        uses: xaoxuu/issues2json@2d90ef02891587ad87f3fa77c276f16179802039
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

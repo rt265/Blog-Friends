@@ -19,9 +19,9 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run Feed Post Parser
-        uses: rt265/feed-posts-parser@main
+        uses: rt265/feed-posts-parser@c04eafae1364c4f8b7c58669370dce978fa87d35
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

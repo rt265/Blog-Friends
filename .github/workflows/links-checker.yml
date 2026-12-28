@@ -30,10 +30,10 @@ jobs:
       issues: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # 检查链接状态
       - name: Check Reachability
-        uses: rt265/links-checker@main
+        uses: rt265/links-checker@60c0610ceac934b065c896aa82937d62e8dc5093
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
