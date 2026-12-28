@@ -26,11 +26,8 @@ jobs:
       || (github.event.action == 'labeled' && github.event.label.name == '审核通过')
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       issues: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # 首次检查失败会打上「失联待确认」，确保该标签在仓库中存在
       - name: Ensure pending label exists
         shell: bash
@@ -39,7 +36,7 @@ jobs:
         run: gh label create '失联待确认' --repo "$GITHUB_REPOSITORY" --color FBCA04 --description '首次检查失败，待下次检查确认' || true
       # 检查链接状态
       - name: Check Reachability
-        uses: rt265/links-checker@fa24aef2c92b8324608b8f3e2ea4a82d92019147
+        uses: rt265/links-checker@aad155517574025e70699ac30ea1de648bfdbb29
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -58,7 +55,7 @@ jobs:
           label='失联'
           marker='您的网站长期无法访问'
           body='**⚠️ 抱歉，您的网站长期无法访问，现已暂时下架。**\n\n如果您确认可以打开，请在下方评论告知，我们会在人工审核通过后恢复上架。'
-          gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --limit 100 --json number --jq '.[].number' |
+          gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --limit 1000 --json number --jq '.[].number' |
             while read -r number; do
               [ -n "$number" ] || continue
               comments="$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body')" || comments=''
@@ -70,10 +67,11 @@ jobs:
             done
 
   # 检查完毕后重新生成并发布 data.json；
-  # 即使链接检查被跳过（如关闭 Issue、移除标签），也需要在相关事件后重新发布
+  # 即使链接检查被跳过（如关闭 Issue、移除标签），也需要在相关事件后重新发布；
+  # 但检查本身失败时不发布半成品状态
   publish:
     needs: reachability-checker
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.reachability-checker.result == 'success' || needs.reachability-checker.result == 'skipped') }}
     permissions:
       contents: write
       issues: read

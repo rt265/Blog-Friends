@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Generate data.json
-        uses: rt265/issues2json@f4b2e514fb028e668f06d185f207b8a4c7ee21ed
+        uses: rt265/issues2json@7844dfb099cdf87b7df769a8a445773a4a0b4820
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -41,7 +41,18 @@ jobs:
             .version == "v2"
             and (.content | type == "array")
             and (.content | length > 0)
-            and ([.content[] | select((.url // "") == "" or (.title // "") == "")] | length == 0)
+            and ([.content[] | select(
+              (type != "object")
+              or ((.title | type) != "string") or (.title == "")
+              or ((.url | type) != "string") or (.url == "")
+              or ((.issue_number | type) != "number")
+              or ((.labels | type) != "array")
+              or ([.labels[] | select((type != "object") or ((.name | type) != "string") or ((.color | type) != "string"))] | length > 0)
+              or ((.posts | type) != "array")
+              or ([.posts[] | select((type != "object") or ((.title | type) != "string") or ((.link | type) != "string") or ((.published | type) != "string"))] | length > 0)
+              or (([.description, .icon, .screenshot, .feed] | map(select(. != null and (type != "string")))) | length > 0)
+            )] | length == 0)
+            and ((.content | map(.issue_number) | length) == (.content | map(.issue_number) | unique | length))
           ' "$file" > /dev/null; then
             echo "::error::$file failed schema validation"
             head -c 2000 "$file"
@@ -66,6 +77,12 @@ jobs:
           # 显式获取远端 output 的当前提交，供 --force-with-lease 校验
           git fetch origin +refs/heads/output:refs/remotes/origin/output || true
           expected="$(git rev-parse --verify -q refs/remotes/origin/output || echo "")"
+
+          # 内容与远端一致时跳过推送，避免产生无意义的新提交
+          if [ -n "$expected" ] && git show refs/remotes/origin/output:v2/data.json > "$tmp/remote-data.json" 2>/dev/null && cmp -s "$tmp/v2/data.json" "$tmp/remote-data.json"; then
+            echo "data.json unchanged, skipping publish"
+            exit 0
+          fi
 
           # output 分支只保留一个仅含 v2/data.json 的单提交，避免历史膨胀
           git checkout --orphan publish-output

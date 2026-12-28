@@ -5,6 +5,9 @@ on:
   schedule:
     # 每天 UTC 21:00（北京时间次日 05:00）运行一次
     - cron: '0 21 * * *'
+  issues:
+    # 审核通过时立即抓取一次，新友链无需等到次日
+    types: [labeled]
 
 # 与 links-checker 共享同一并发组，避免同时推送 output 分支
 concurrency:
@@ -13,15 +16,15 @@ concurrency:
 
 jobs:
   feed-parser:
+    if: >
+      github.event_name != 'issues'
+      || (github.event.action == 'labeled' && github.event.label.name == '审核通过')
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      contents: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run Feed Post Parser
-        uses: rt265/feed-posts-parser@8ea3215f823c7af0faaf7366e779dad20323c877
+        uses: rt265/feed-posts-parser@b601fa7f8050a235c715bf9532f11d764791926b
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
